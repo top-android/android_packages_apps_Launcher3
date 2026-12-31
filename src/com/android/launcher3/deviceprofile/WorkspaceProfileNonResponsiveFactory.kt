@@ -30,6 +30,7 @@ import com.android.launcher3.Utilities.getNormalizedIconDrawablePadding
 import com.android.launcher3.Utilities.pxFromSp
 import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.calculateCellSize
 import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.calculateHotseatBarSizePx
+import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.calculateWidgetPadding
 import com.android.launcher3.deviceprofile.WorkspaceProfile.Factory.insetPadding
 import com.android.launcher3.testing.shared.ResourceUtils.INVALID_RESOURCE_HANDLE
 import com.android.launcher3.testing.shared.ResourceUtils.pxFromDp
@@ -123,6 +124,32 @@ object WorkspaceProfileNonResponsiveFactory {
             }
             return padding
         }
+    }
+
+    fun hideWorkspaceLabelsIfRequested(
+        isLabelHidden: Boolean,
+        workspaceProfile: WorkspaceProfile,
+        inv: InvariantDeviceProfile,
+    ): WorkspaceProfile {
+        if (!isLabelHidden || !com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
+            return workspaceProfile
+        }
+        if (workspaceProfile.isItemsLabelHidden) return workspaceProfile
+
+        val cellHeightPx = getIconSizeWithOverlap(workspaceProfile.iconSizePx)
+
+        return workspaceProfile.copy(
+            iconTextSizePx = 0,
+            iconDrawablePaddingPx = 0,
+            cellHeightPx = cellHeightPx,
+            maxIconTextLineCount = 0,
+            isItemsLabelHidden = true,
+            cellLayoutHeightSpecification =
+                ((cellHeightPx * inv.numRows) +
+                    (workspaceProfile.cellLayoutBorderSpacePx.y * (inv.numRows - 1)) +
+                    workspaceProfile.cellLayoutPaddingPx.top +
+                    workspaceProfile.cellLayoutPaddingPx.bottom),
+        )
     }
 
     fun hideWorkspaceLabelsIfNotEnoughSpace(
@@ -587,6 +614,15 @@ object WorkspaceProfileNonResponsiveFactory {
                         scale = scale,
                     )
                     .let { hideWorkspaceLabelsIfNotEnoughSpace(isVerticalLayout, it, inv) }
+                    .let {
+                        hideWorkspaceLabelsIfRequested(
+                            deviceProperties.deviceConfiguration.isWorkspaceItemsLabelHidden,
+                            it,
+                            inv,
+                        )
+                    }
+        }.let {
+            it.copy(widgetPadding = calculateWidgetPadding(it.cellLayoutBorderSpacePx, metrics))
         }
     }
 
